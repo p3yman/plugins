@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<style>
+:root { --bg: #f3e9d8; --ink: #191c1b; --main: #2c6e35 }
+* { box-sizing: border-box; margin: 0 }
+body { color: var(--ink); font: 400 17px/1.3 system-ui, sans-serif }
+/* One screenshot each, `gap` apart. The store rounds the corners. */
+#set { display: flex }
+.frame { position: relative; overflow: hidden; flex: none; border-radius: 26px; background: var(--bg) }
+/* Art drawn once across the whole set: each frame shows its own stretch, so it runs on from one to the next. */
+.across { position: absolute; top: 0; height: 100% }
+.words { position: absolute; left: 32px; right: 32px; top: 48px }
+h2 { font-size: 46px; line-height: 1.04; letter-spacing: -.03em; text-wrap: balance }
+.screen { position: absolute; left: 50%; top: 270px; width: 300px; height: 652px; translate: -50%; border: 9px solid #0c0e0d; border-radius: 50px; background: #fff; overflow: hidden }
+.screen img { display: block; width: 100% }
+.v3 .screen { width: 620px; height: 1340px; top: 330px; border-radius: 90px }
+</style>
+</head>
+<body>
+<div id="set"></div>
+<script>
+// The story, in order: a smaller count shows the first ones.
+const story = [
+  { Short: 'Say what it does', Long: 'Say what it does for the person who is reading this' },
+  { Short: 'Show it working', Long: 'Show it working on the one screen that proves it' },
+  { Short: 'Answer the doubt', Long: 'Answer the doubt that keeps people from trying it' },
+  { Short: 'The second reason', Long: 'The second reason somebody would want it' },
+  { Short: 'The third reason', Long: 'The third reason somebody would want it' },
+  { Short: 'Proof', Long: 'Proof from somebody who has been using it for a while' },
+  { Short: 'A nice extra', Long: 'A nice extra that not everybody will know about' },
+  { Short: 'Start today', Long: 'Start today and see how it feels after one week' },
+];
+const { w, h, gap, frames, version, text } = Object.fromEntries(Object.entries(view).map(([key, value]) => [key, isNaN(value) ? value : Number(value)]));
+document.body.className = `v${version}`;
+document.getElementById('set').style.gap = `${gap}px`;
+document.getElementById('set').innerHTML = story.slice(0, frames).map((shot, i) => `
+  <section class="frame" style="width:${w}px;height:${h}px">
+    ${version === 2 ? `<svg class="across" style="left:${-i * w}px;width:${frames * w}px" viewBox="0 0 ${frames * w} ${h}"><circle cx="${w}" cy="${h}" r="420" fill="#e3b04b"/><circle cx="${w * 3.5}" cy="${h * .8}" r="520" fill="#d98c5f"/><circle cx="${w * 6}" cy="${h}" r="460" fill="#8fb58a"/></svg>` : ''}
+    <div class="screen"></div>
+    <div class="words"><h2>${shot[text]}</h2></div>
+  </section>`).join('');
+</script>
+</body>
+</html>

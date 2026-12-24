@@ -11,6 +11,7 @@ import { assets, currentProject, devices, home, makeDir, mocksOf, readJson, remo
 const usage = `Mocks of this project (${process.cwd()}). Other projects are never touched.
 
   new <name> "<title>"      start a mock; prints the folder of round 1
+                            --set: of store screenshots, a whole set per version
   round <name>              start the next round as a copy of the last one
   shots <name> <label:query>...   screenshot the newest round; prints the sheet
   show <name>               put the newest round on the mock's page; prints the link
@@ -75,12 +76,13 @@ for (const old of mocksOf(project.dir)) {
 
 const commands = {
   new() {
-    const title = rest.join(' ').trim();
+    const set = rest.includes('--set');
+    const title = rest.filter((word) => word !== '--set').join(' ').trim();
     if (!slug.test(name ?? '') || !title) fail('new <name> "<title>", the name in lowercase letters, digits and dashes');
     if (existsSync(dir)) fail(`"${name}" exists already. Add a round to it with: round ${name}`);
     makeDir(join(dir, 'assets'));
     writeJson(join(project.dir, 'project.json'), { root: project.root });
-    cpSync(join(assets, 'template'), join(dir, 'round-1'), { recursive: true });
+    cpSync(join(assets, set ? 'template-set' : 'template'), join(dir, 'round-1'), { recursive: true });
     writeJson(join(dir, 'mock.json'), { title, created: new Date().toISOString(), shown: 0 });
     console.log(join(dir, 'round-1'));
   },
@@ -136,17 +138,22 @@ async function shoot(shots) {
   if (!chrome) fail('No Chrome found. Set CHROME to its path.');
   const url = await link();
   const round = readJson(join(dir, `round-${last()}`, 'round.json'));
-  const allowed = { ...round.options, device: round.devices ?? Object.keys(devices).slice(0, 4), dark: ['0', '1'] };
+  const allowed = { ...round.options, device: round.devices ?? Object.keys(devices).slice(0, 4), dark: ['0', '1'], size: ['row', 'page', 'search'] };
   const plans = shots.map((shot) => {
     const [, label, text] = /^([\w-]+):(.*)$/.exec(shot) ?? fail(`Bad shot, want label:query: ${shot}`);
     const query = new URLSearchParams(text);
     for (const [key, value] of query) if (key !== 'at' && !allowed[key]?.includes(value)) fail(`${shot}: ${key} can be ${allowed[key]?.join(', ') ?? 'nothing; the options are ' + Object.keys(allowed).join(', ')}`);
     const device = devices[query.get('device') ?? allowed.device[0]];
     const count = round.versions.length;
-    const stacked = device.w > 600;
+    const stacked = (device.set && query.get('size') !== 'search') || device.w > 600;
+    // A set is as wide as its screenshots side by side, 24 apart, unless it is shot at a store's size.
+    const frames = Number(query.get('count') ?? round.frames ?? round.options?.count?.[0]) || 1;
+    const size = query.get('size');
+    const small = device.set && size && size !== 'row' ? device[size] / device.w : 1;
+    const wide = (device.set ? (size === 'search' ? Math.min(3, frames) : frames) * (device.w + 24) : device.w) * small;
     query.set('round', last());
     query.set('shot', '1');
-    return { label, query, width: 60 + (stacked ? device.w : count * (device.w + 50)), height: 90 + (stacked ? count : 1) * (device.h + 80) };
+    return { label, query, width: Math.max(1000, Math.ceil(60 + (stacked ? wide : count * (wide + 50)))), height: Math.ceil(90 + (stacked ? count : 1) * (device.h * small + 80)) };
   });
 
   const temporary = mkdtempSync(join(tmpdir(), 'mock-shots-'));
@@ -158,7 +165,8 @@ async function shoot(shots) {
   try {
     await Promise.all(plans.map(({ label, query, width, height }) => take(label, width, height, `${url}?${query}`)));
     for (const { label } of plans) if (!existsSync(join(temporary, label + '.png'))) throw new Error(`No screenshot for ${label}`);
-    const columns = Math.min(2, plans.length);
+    // A whole set is wide: one to a row, or it is too small to judge.
+    const columns = plans.some((plan) => plan.width > 2200) ? 1 : Math.min(2, plans.length);
     const cell = 1900 / columns;
     const tall = (plan) => ((cell - 8) * plan.height) / plan.width + 32;
     let height = 0;

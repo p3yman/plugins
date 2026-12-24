@@ -30,6 +30,7 @@ figcaption { display: flex; align-items: center; gap: 9px; font-weight: 600; mar
 figcaption b { width: 24px; height: 24px; border-radius: 50%; background: var(--on); color: var(--onink); display: grid; place-items: center; font-size: 13px; flex: none }
 .device { position: relative; transform-origin: 0 0; border: 9px solid var(--frame); overflow: hidden; background: #fff; box-sizing: content-box }
 .dark .device { background: #000 }
+.device.strip { border: 0; background: none }
 .device.desktop { border-width: 1px; border-color: var(--line) }
 iframe { display: block; border: 0; width: 100%; height: 100% }
 .cutout, .home { position: absolute; left: 50%; translate: -50%; pointer-events: none; background: #000 }
@@ -59,6 +60,7 @@ form:focus-within { box-shadow: 0 0 0 2px var(--on), 0 10px 30px #0003 }
   <select id="round" aria-label="Round" hidden></select>
   <div id="options" style="display:contents"></div>
   <span class="gap"></span>
+  <div class="set" id="sizes"></div>
   <div class="set" id="devices"></div>
   <div class="set" id="tools"></div>
 </header>
@@ -74,7 +76,7 @@ const $ = (id) => document.getElementById(id);
 const query = new URLSearchParams(location.search);
 const shot = query.has('shot');
 /** What is on screen. `round` is null while the page follows the newest one. */
-const view = { round: Number(query.get('round')) || null, device: query.get('device'), dark: query.get('dark') === '1', actual: false, options: {} };
+const view = { round: Number(query.get('round')) || null, device: query.get('device'), dark: query.get('dark') === '1', actual: false, size: query.get('size') ?? 'row', options: {} };
 const marked = new Set();
 let data;
 let listening = false;
@@ -98,6 +100,7 @@ const icons = {
   replay: icon('<path d="M4 12a8 8 0 1 0 2.500-5.800M4 4v4.500h4.500"/>'),
   actual: icon('<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>'),
 };
+Object.assign(icons, { 'store-iphone': icons.iphone, 'store-ipad': icons.tablet, 'store-play': icons.android });
 const button = (label, pressed, onclick, svg) => {
   const element = make('button', { type: 'button', onclick, title: svg ? label : '', className: svg ? 'icon' : '' });
   if (svg) element.innerHTML = svg;
@@ -111,12 +114,23 @@ const number = () => (data.rounds[view.round] ? view.round : data.shown);
 const round = () => data.rounds[number()] ?? { versions: [] };
 const deviceNames = () => round().devices ?? Object.keys(data.devices).slice(0, 4);
 const device = () => data.devices[view.device];
+/** A set is one page holding every screenshot side by side, `gap` apart. */
+const gap = 24;
+const frames = () => Number(view.options.count) || round().frames || 1;
+const across = (count) => count * (device().w + gap) - gap;
+const width = () => (device().set ? across(frames()) : device().w);
+const edge = () => (device().set ? 0 : 18);
+/** Sets lie under each other, but in search they are small enough to stand side by side. */
+const stacked = () => (device().set ? view.actual || view.size !== 'search' : device().w > 600);
+const sizes = { row: 'Whole set', page: 'Store page', search: 'Search' };
 
 function settle() {
   if (!deviceNames().includes(view.device)) view.device = deviceNames()[0];
   view.options = Object.fromEntries(Object.entries(round().options ?? {}).map(([key, values]) => {
     const wanted = view.options[key] ?? query.get(key);
-    return [key, values.includes(wanted) ? wanted : values[0]];
+    // `frames` says how many screenshots a set starts with.
+    const start = key === 'count' && values.includes(String(round().frames)) ? String(round().frames) : values[0];
+    return [key, values.includes(wanted) ? wanted : start];
   }));
   for (const mark of marked) if (mark > round().versions.length) marked.delete(mark);
 }
@@ -124,6 +138,7 @@ function settle() {
 function remember() {
   if (shot) return;
   const next = new URLSearchParams({ ...view.options, device: view.device, dark: Number(view.dark) });
+  if (device().set) next.set('size', view.size);
   if (view.round) next.set('round', view.round);
   history.replaceState(null, '', '?' + next);
 }
@@ -147,8 +162,10 @@ function drawBar() {
   }));
   const names = deviceNames();
   $('devices').replaceChildren(...(names.length > 1 ? names.map((name) => button(data.devices[name].name, name === view.device, () => change({ device: name }), icons[name])) : []));
+  $('sizes').replaceChildren(...(device().set ? Object.entries(sizes).map(([key, label]) => button(label, !view.actual && key === view.size, () => { view.size = key; view.actual = false; remember(); drawBar(); fit(); })) : []));
   $('tools').replaceChildren(
-    button(view.dark ? 'Light mode' : 'Dark mode', null, () => change({ dark: !view.dark }), icons[view.dark ? 'light' : 'dark']),
+    // Store images look the same in light and dark mode.
+    ...(device().set ? [] : [button(view.dark ? 'Light mode' : 'Dark mode', null, () => change({ dark: !view.dark }), icons[view.dark ? 'light' : 'dark'])]),
     button('Actual size', view.actual, () => { view.actual = !view.actual; drawBar(); fit(); }, icons.actual),
     button('Replay', null, () => draw(), icons.replay),
   );
@@ -164,8 +181,9 @@ function drawBar() {
 }
 
 const source = (version) => {
-  const { top, bottom } = device();
+  const { top = 0, bottom = 0, set, w, h } = device();
   const params = new URLSearchParams({ ...view.options, version, device: view.device, dark: Number(view.dark), top, bottom });
+  if (set) for (const [key, value] of Object.entries({ w, h, gap, frames: frames() })) params.set(key, value);
   if (query.has('at')) params.set('at', query.get('at'));
   return `round-${number()}/index.html?${params}`;
 };
@@ -177,18 +195,19 @@ function draw() {
   document.documentElement.classList.toggle('dark', view.dark);
   drawBar();
   ready();
-  const { w, h, radius, cutout, bottom } = device();
-  const key = JSON.stringify([number(), view.device, round().versions]);
-  $('main').className = w > 600 ? 'stacked' : '';
+  const { h, set, radius = 0, cutout, bottom } = device();
+  const w = width();
+  const key = JSON.stringify([number(), view.device, w, round().versions]);
   if (key === drawn) {
     // Same frames, new content. `replace` keeps them out of the browser's history.
     document.querySelectorAll('iframe').forEach((frame, i) => frame.contentWindow.location.replace(source(i + 1)));
+    fit();
     return;
   }
   drawn = key;
   $('main').replaceChildren(...round().versions.map((name, i) => {
-    const screen = make('div', { className: `device ${view.device}` }, make('iframe', { src: source(i + 1), title: name }));
-    screen.style.cssText = `width:${w}px;height:${h}px;border-radius:${radius + 9}px`;
+    const screen = make('div', { className: `device ${view.device} ${set ? 'strip' : ''}` }, make('iframe', { src: source(i + 1), title: name }));
+    screen.style.cssText = `width:${w}px;height:${h}px;border-radius:${set ? 0 : radius + 9}px`;
     if (cutout) screen.append(make('span', { className: `cutout ${cutout}` }));
     if (bottom) screen.append(make('span', { className: 'home' }));
     return make('figure', {}, make('figcaption', {}, make('b', { textContent: i + 1 }), name), make('div', {}, screen));
@@ -197,12 +216,16 @@ function draw() {
 }
 /** Scales the devices down to fit the window, but never too small to judge. */
 function fit() {
-  const { w, h } = device();
-  const room = w > 600 ? (innerWidth - 60) / (w + 18) : (innerHeight - 226) / (h + 18);
-  const scale = shot || view.actual ? 1 : Math.min(1, Math.max(0.55, room));
+  const { h, set, w: one } = device();
+  const rim = edge();
+  $('main').className = stacked() ? 'stacked' : '';
+  // In search only the first three show.
+  const seen = set && view.size === 'search' && !view.actual ? across(Math.min(3, frames())) : width();
+  const room = stacked() ? (innerWidth - 60) / (width() + rim) : (innerHeight - 226) / (h + rim);
+  const scale = view.actual ? 1 : set && view.size !== 'row' ? device()[view.size] / one : shot ? 1 : Math.min(1, Math.max(set ? 0.1 : 0.55, room));
   document.querySelectorAll('.device').forEach((screen) => {
     screen.style.transform = `scale(${scale})`;
-    screen.parentElement.style.cssText = `width:${(w + 18) * scale}px;height:${(h + 18) * scale}px`;
+    screen.parentElement.style.cssText = `width:${(seen + rim) * scale}px;height:${(h + rim) * scale}px;${set ? 'overflow:hidden' : ''}`;
   });
 }
 
@@ -243,7 +266,7 @@ $('form').onsubmit = async (event) => {
   event.preventDefault();
   if ($('send').disabled) return;
   $('send').disabled = true;
-  const reply = { round: number(), versions: [...marked].sort(), text: $('text').value, view: [device().name, view.dark ? 'dark' : 'light', ...Object.values(view.options)].join(', ') };
+  const reply = { round: number(), versions: [...marked].sort(), text: $('text').value, view: [device().name, device().set ? sizes[view.size] : view.dark ? 'dark' : 'light', ...Object.values(view.options)].join(', ') };
   try {
     const response = await fetch('reply', { method: 'POST', headers: { 'content-type': 'application/json', 'x-mock': '1' }, body: JSON.stringify(reply) });
     if (!response.ok) throw new Error();
@@ -263,12 +286,20 @@ addEventListener('resize', fit);
 refresh();
 if (shot) document.body.classList.add('shot');
 else {
-  const events = new EventSource('events');
-  let opened = false;
-  events.addEventListener('listening', (event) => { listening = JSON.parse(event.data); status(); });
-  events.addEventListener('change', (event) => refresh(JSON.parse(event.data)));
-  events.onopen = () => { if (opened) refresh(); opened = true; };
-  events.onerror = () => { listening = false; status(); };
+  // A browser allows six connections to one address and each open page keeps one, so
+  // a page in a background tab lets go of its own: six open mocks would load empty.
+  let events = null, opened = false;
+  const connect = () => {
+    if (document.hidden) { events?.close(); events = null; return; }
+    if (events) return;
+    events = new EventSource('events');
+    events.addEventListener('listening', (event) => { listening = JSON.parse(event.data); status(); });
+    events.addEventListener('change', (event) => refresh(JSON.parse(event.data)));
+    events.onopen = () => { if (opened) refresh(); opened = true; };
+    events.onerror = () => { listening = false; status(); };
+  };
+  document.addEventListener('visibilitychange', connect);
+  connect();
 }
 </script>
 </body>

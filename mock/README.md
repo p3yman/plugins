@@ -26,6 +26,13 @@ picked.
 
 Claude also starts it by itself when a UI change leaves a design choice open.
 
+### `/mock:screenshots <the app, and what the screenshots should say>`
+
+The same loop for store screenshots. Each version is a whole set in a row, so you can see how
+5, 6, 7 or 8 look next to each other, with different text styles and languages, and how the
+first three look at the size search shows them. It finds the look. It doesn't capture the app
+or export the final files.
+
 ### Where things are
 
 Mocks live in `~/.claude/tmp/mocks/<project>/<mock>/`, outside your repo. Every worktree of a

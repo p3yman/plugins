@@ -1,7 +1,7 @@
 {
   "name": "mock",
-  "description": "Settle a design choice on a live HTML page before building it: working versions side by side, a recommendation, a pick, then the build.",
-  "version": "0.1.0",
+  "description": "Settle a design choice on a live HTML page before building it: working versions side by side, a recommendation, a pick, then the build. Also for whole sets of store screenshots.",
+  "version": "0.2.0",
   "author": {
     "name": "p3yman"
   }
