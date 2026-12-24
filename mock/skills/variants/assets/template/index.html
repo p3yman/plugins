@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<style>
+:root { --bg: #fff; --ink: #191c1b; --main: #2c6e35 }
+.dark { --bg: #161a18; --ink: #f0f2ef }
+* { box-sizing: border-box; margin: 0 }
+body { min-height: 100vh; background: var(--bg); color: var(--ink); font: 400 17px/1.4 system-ui, sans-serif; display: flex; flex-direction: column; justify-content: space-between; align-items: center; padding: calc(var(--safe-top) + 24px) 22px calc(var(--safe-bottom) + 20px) }
+h1 { align-self: stretch; font-size: 30px; line-height: 1.15; text-wrap: balance }
+button { width: 100%; height: 56px; border: 0; border-radius: 28px; background: var(--main); color: #fff; font: 700 17px system-ui, sans-serif; cursor: pointer }
+svg { display: none; width: 26px; margin: auto; fill: none; stroke: #fff; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round }
+
+.saved.v1 button { animation: pop .5s cubic-bezier(.3, 1.6, .5, 1) both }
+@keyframes pop { 40% { transform: scale(.9) } }
+
+.saved.v2 button { background: linear-gradient(var(--main), var(--main)) 0 / 100% 100% no-repeat #6d7a72; animation: fill .7s ease-out both }
+@keyframes fill { from { background-size: 0 100% } }
+
+.saved.v3 button { width: 56px; animation: shrink .35s ease-in-out both }
+.saved.v3 span { display: none }
+.saved.v3 svg { display: block; stroke-dasharray: 26; animation: draw .3s .3s ease-out both }
+@keyframes shrink { from { width: 100% } }
+@keyframes draw { from { stroke-dashoffset: 26 } }
+</style>
+</head>
+<body>
+<h1></h1>
+<button aria-live="polite"><span></span><svg viewBox="0 0 24 24" role="img" aria-label="Saved"><path d="M5 12.500l4.500 4.500L19 7.500"/></svg></button>
+<script>
+const titles = { Short: 'Morning run', Long: 'Morning run along the river with the whole family and the dog' };
+function draw() {
+  document.body.className = `v${view.version} ${view.state === 'Saved' ? 'saved' : ''}`;
+  document.querySelector('h1').textContent = titles[view.text];
+  document.querySelector('button span').textContent = view.state === 'Saved' ? 'Saved' : 'Save';
+}
+document.querySelector('button').onclick = () => {
+  view.state = view.state === 'Saved' ? 'Start' : 'Saved';
+  draw();
+};
+draw();
+</script>
+</body>
+</html>

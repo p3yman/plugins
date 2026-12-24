@@ -1,0 +1,8 @@
+{
+  "versions": ["Pops", "Fills up", "Turns into a tick"],
+  "options": {
+    "state": ["Start", "Saved"],
+    "text": ["Short", "Long"]
+  },
+  "devices": ["iphone", "iphone-small", "android", "android-small"]
+}

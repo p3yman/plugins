@@ -8,6 +8,11 @@
       "name": "dock",
       "source": "./dock",
       "description": "Ship a Linear issue or a task prompt to a reviewed PR, plus a shared pool of research and review agents."
+    },
+    {
+      "name": "mock",
+      "source": "./mock",
+      "description": "Settle a design choice on a live HTML page: working versions side by side, a pick, then the build."
     }
   ],
   "description": "p3yman's Claude Code plugins."

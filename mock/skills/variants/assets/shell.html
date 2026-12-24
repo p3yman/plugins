@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Mock</title>
+<style>
+:root { color-scheme: light; --page: #ecebe7; --bar: #fff; --ink: #191c1b; --soft: #686f6b; --line: #0000001f; --frame: #0c0e0d; --on: #191c1b; --onink: #fff; --live: #23863a }
+.dark { color-scheme: dark; --page: #0b0d0c; --bar: #1c201e; --ink: #f0f2ef; --soft: #9aa29d; --line: #ffffff24; --frame: #39403c; --on: #f0f2ef; --onink: #191c1b; --live: #5cc573 }
+* { box-sizing: border-box; margin: 0 }
+body { background: var(--page); color: var(--ink); font: 400 14px/1.4 system-ui, sans-serif }
+header { position: sticky; left: 0; top: 0; z-index: 2; width: 100vw; display: flex; align-items: center; gap: 10px; padding: 12px 24px; background: var(--page) }
+h1 { font-size: 17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-right: 6px }
+.gap { flex: 1 }
+.set { display: flex; background: var(--bar); border-radius: 12px; padding: 3px; flex: none }
+.set:empty { display: none }
+button, select, textarea { font: inherit; color: inherit }
+button { border: 0; background: none; cursor: pointer }
+:focus-visible { outline: 2px solid #2f6fed; outline-offset: 2px }
+.set button { height: 32px; min-width: 36px; padding: 0 11px; border-radius: 9px; font-weight: 600; color: var(--soft); display: grid; place-items: center }
+.set button.icon { padding: 0 }
+.set button:hover { color: var(--ink) }
+.set button[aria-pressed=true] { background: var(--on); color: var(--onink) }
+select { height: 38px; border: 0; border-radius: 12px; background: var(--bar); padding: 0 10px; font-weight: 600 }
+svg { display: block; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round }
+
+main { display: flex; justify-content: safe center; gap: 32px; width: max-content; min-width: 100%; padding: 6px 24px 120px }
+main.stacked { flex-direction: column; align-items: center }
+figcaption { display: flex; align-items: center; gap: 9px; font-weight: 600; margin-bottom: 10px }
+figcaption b { width: 24px; height: 24px; border-radius: 50%; background: var(--on); color: var(--onink); display: grid; place-items: center; font-size: 13px; flex: none }
+.device { position: relative; transform-origin: 0 0; border: 9px solid var(--frame); overflow: hidden; background: #fff; box-sizing: content-box }
+.dark .device { background: #000 }
+.device.desktop { border-width: 1px; border-color: var(--line) }
+iframe { display: block; border: 0; width: 100%; height: 100% }
+.cutout, .home { position: absolute; left: 50%; translate: -50%; pointer-events: none; background: #000 }
+.island { top: 14px; width: 122px; height: 36px; border-radius: 18px }
+.hole { top: 13px; width: 20px; height: 20px; border-radius: 50% }
+.home { bottom: 8px; width: 134px; height: 5px; border-radius: 3px; background: #8a8f8c }
+
+form { position: fixed; z-index: 3; left: 50%; translate: -50%; bottom: 16px; width: min(720px, calc(100vw - 32px)); background: var(--bar); border-radius: 22px; padding: 8px; display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; box-shadow: 0 0 0 1px var(--line), 0 10px 30px #0003 }
+#marks { display: flex; gap: 4px; padding: 4px 0 4px 4px }
+#marks button { width: 32px; height: 32px; border-radius: 50%; font-weight: 700; box-shadow: inset 0 0 0 1.5px var(--line) }
+#marks button[aria-pressed=true] { background: var(--on); color: var(--onink); box-shadow: none }
+textarea { flex: 1 1 200px; min-width: 0; border: 0; background: none; resize: none; font-size: 16px; line-height: 24px; padding: 8px 4px; max-height: 168px; field-sizing: content }
+textarea:focus-visible { outline: none }
+form:focus-within { box-shadow: 0 0 0 2px var(--on), 0 10px 30px #0003 }
+#send { height: 40px; padding: 0 18px; border-radius: 20px; background: var(--on); color: var(--onink); font-weight: 700 }
+#send:disabled { opacity: .35; cursor: default }
+#status { flex: 1 0 100%; padding: 0 8px 4px; font-size: 13px; color: var(--soft); display: flex; align-items: center; gap: 7px }
+#status::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--soft) }
+#status.live::before { background: var(--live) }
+.shot form { display: none }
+.shot main { padding-bottom: 24px }
+</style>
+</head>
+<body>
+<header>
+  <h1 id="title"></h1>
+  <select id="round" aria-label="Round" hidden></select>
+  <div id="options" style="display:contents"></div>
+  <span class="gap"></span>
+  <div class="set" id="devices"></div>
+  <div class="set" id="tools"></div>
+</header>
+<main id="main"></main>
+<form id="form">
+  <div id="marks"></div>
+  <textarea id="text" rows="1" maxlength="5000" placeholder="Reply to Claude" aria-label="Reply to Claude"></textarea>
+  <button id="send" disabled>Send</button>
+  <div id="status" role="status"></div>
+</form>
+<script>
+const $ = (id) => document.getElementById(id);
+const query = new URLSearchParams(location.search);
+const shot = query.has('shot');
+/** What is on screen. `round` is null while the page follows the newest one. */
+const view = { round: Number(query.get('round')) || null, device: query.get('device'), dark: query.get('dark') === '1', actual: false, options: {} };
+const marked = new Set();
+let data;
+let listening = false;
+let note = '';
+
+const make = (tag, props = {}, ...children) => {
+  const element = Object.assign(document.createElement(tag), props);
+  element.append(...children);
+  return element;
+};
+const icon = (paths) => `<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">${paths}</svg>`;
+const icons = {
+  iphone: icon('<rect x="6.500" y="1.500" width="11" height="21" rx="3"/><path d="M10.800 4.600h2.400"/>'),
+  'iphone-small': icon('<rect x="7" y="4" width="10" height="16" rx="2"/><path d="M7.500 7h9M7.500 16h9M12 18v.01"/>'),
+  android: icon('<rect x="6.500" y="1.500" width="11" height="21" rx="2"/><path d="M12 4.600v.01M10 20h4"/>'),
+  'android-small': icon('<rect x="7" y="4" width="10" height="16" rx="1.500"/><path d="M12 7v.01M10.500 17.500h3"/>'),
+  tablet: icon('<rect x="4" y="2.500" width="16" height="19" rx="2.500"/><path d="M10.500 18.800h3"/>'),
+  desktop: icon('<rect x="2.500" y="4" width="19" height="13" rx="2"/><path d="M8.500 20.500h7M12 17v3.500"/>'),
+  light: icon('<circle cx="12" cy="12" r="4"/><path d="M12 2.500v2M12 19.500v2M2.500 12h2M19.500 12h2M5.300 5.300l1.400 1.400M17.300 17.300l1.400 1.400M5.300 18.700l1.400-1.400M17.300 6.700l1.400-1.400"/>'),
+  dark: icon('<path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500z"/>'),
+  replay: icon('<path d="M4 12a8 8 0 1 0 2.500-5.800M4 4v4.500h4.500"/>'),
+  actual: icon('<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>'),
+};
+const button = (label, pressed, onclick, svg) => {
+  const element = make('button', { type: 'button', onclick, title: svg ? label : '', className: svg ? 'icon' : '' });
+  if (svg) element.innerHTML = svg;
+  else element.textContent = label;
+  if (svg) element.setAttribute('aria-label', label);
+  if (pressed !== null) element.setAttribute('aria-pressed', pressed);
+  return element;
+};
+
+const number = () => (data.rounds[view.round] ? view.round : data.shown);
+const round = () => data.rounds[number()] ?? { versions: [] };
+const deviceNames = () => round().devices ?? Object.keys(data.devices).slice(0, 4);
+const device = () => data.devices[view.device];
+
+function settle() {
+  if (!deviceNames().includes(view.device)) view.device = deviceNames()[0];
+  view.options = Object.fromEntries(Object.entries(round().options ?? {}).map(([key, values]) => {
+    const wanted = view.options[key] ?? query.get(key);
+    return [key, values.includes(wanted) ? wanted : values[0]];
+  }));
+  for (const mark of marked) if (mark > round().versions.length) marked.delete(mark);
+}
+/** Keeps the choices in the address, so a reload or a shared link shows the same thing. */
+function remember() {
+  if (shot) return;
+  const next = new URLSearchParams({ ...view.options, device: view.device, dark: Number(view.dark) });
+  if (view.round) next.set('round', view.round);
+  history.replaceState(null, '', '?' + next);
+}
+function change(next) {
+  Object.assign(view, next);
+  draw();
+}
+
+function drawBar() {
+  document.title = $('title').textContent = data.title;
+  const shownRounds = Object.keys(data.rounds).map(Number).filter((n) => n <= data.shown || n === view.round);
+  $('round').hidden = shownRounds.length < 2;
+  $('round').replaceChildren(...shownRounds.map((n) => make('option', { value: n, textContent: `Round ${n}`, selected: n === number() })));
+  $('options').replaceChildren(...Object.entries(round().options ?? {}).map(([key, values]) => {
+    const pick = (value) => change({ options: { ...view.options, [key]: value } });
+    const element = values.length > 4
+      ? make('select', { onchange: (event) => pick(event.target.value) }, ...values.map((value) => make('option', { value, textContent: value, selected: value === view.options[key] })))
+      : make('div', { className: 'set', role: 'group' }, ...values.map((value) => button(value, value === view.options[key], () => pick(value))));
+    element.setAttribute('aria-label', key);
+    return element;
+  }));
+  const names = deviceNames();
+  $('devices').replaceChildren(...(names.length > 1 ? names.map((name) => button(data.devices[name].name, name === view.device, () => change({ device: name }), icons[name])) : []));
+  $('tools').replaceChildren(
+    button(view.dark ? 'Light mode' : 'Dark mode', null, () => change({ dark: !view.dark }), icons[view.dark ? 'light' : 'dark']),
+    button('Actual size', view.actual, () => { view.actual = !view.actual; drawBar(); fit(); }, icons.actual),
+    button('Replay', null, () => draw(), icons.replay),
+  );
+  $('marks').replaceChildren(...round().versions.map((name, i) => {
+    const mark = button(String(i + 1), marked.has(i + 1), () => {
+      if (!marked.delete(i + 1)) marked.add(i + 1);
+      mark.setAttribute('aria-pressed', marked.has(i + 1));
+      ready();
+    });
+    mark.setAttribute('aria-label', `Version ${i + 1}, ${name}`);
+    return mark;
+  }));
+}
+
+const source = (version) => {
+  const { top, bottom } = device();
+  const params = new URLSearchParams({ ...view.options, version, device: view.device, dark: Number(view.dark), top, bottom });
+  if (query.has('at')) params.set('at', query.get('at'));
+  return `round-${number()}/index.html?${params}`;
+};
+let drawn = '';
+/** Draws everything again: also what Replay does. */
+function draw() {
+  settle();
+  remember();
+  document.documentElement.classList.toggle('dark', view.dark);
+  drawBar();
+  ready();
+  const { w, h, radius, cutout, bottom } = device();
+  const key = JSON.stringify([number(), view.device, round().versions]);
+  $('main').className = w > 600 ? 'stacked' : '';
+  if (key === drawn) {
+    // Same frames, new content. `replace` keeps them out of the browser's history.
+    document.querySelectorAll('iframe').forEach((frame, i) => frame.contentWindow.location.replace(source(i + 1)));
+    return;
+  }
+  drawn = key;
+  $('main').replaceChildren(...round().versions.map((name, i) => {
+    const screen = make('div', { className: `device ${view.device}` }, make('iframe', { src: source(i + 1), title: name }));
+    screen.style.cssText = `width:${w}px;height:${h}px;border-radius:${radius + 9}px`;
+    if (cutout) screen.append(make('span', { className: `cutout ${cutout}` }));
+    if (bottom) screen.append(make('span', { className: 'home' }));
+    return make('figure', {}, make('figcaption', {}, make('b', { textContent: i + 1 }), name), make('div', {}, screen));
+  }));
+  fit();
+}
+/** Scales the devices down to fit the window, but never too small to judge. */
+function fit() {
+  const { w, h } = device();
+  const room = w > 600 ? (innerWidth - 60) / (w + 18) : (innerHeight - 226) / (h + 18);
+  const scale = shot || view.actual ? 1 : Math.min(1, Math.max(0.55, room));
+  document.querySelectorAll('.device').forEach((screen) => {
+    screen.style.transform = `scale(${scale})`;
+    screen.parentElement.style.cssText = `width:${(w + 18) * scale}px;height:${(h + 18) * scale}px`;
+  });
+}
+
+function ready() {
+  $('send').disabled = !$('text').value.trim() && !marked.size;
+}
+function status() {
+  $('status').textContent = note || (listening ? 'Claude is listening' : 'Claude is not listening right now. Your reply will wait here for it.');
+  $('status').className = listening ? 'live' : '';
+}
+async function refresh(files = []) {
+  const before = data?.shown;
+  data = await fetch('data').then((response) => response.json());
+  if (before === undefined || data.shown !== before) {
+    // A new round: go to it, and keep whatever is being typed.
+    if (before !== undefined) {
+      view.round = null;
+      marked.clear();
+      note = '';
+      status();
+    }
+    draw();
+  } else if (files.some((name) => !name || name.startsWith(`round-${number()}/`) || name.startsWith('assets/'))) draw();
+  else drawBar();
+}
+
+$('round').onchange = (event) => change({ round: Number(event.target.value) === data.shown ? null : Number(event.target.value) });
+$('text').oninput = () => {
+  if (note) { note = ''; status(); }
+  ready();
+};
+$('text').onkeydown = (event) => {
+  if (event.key !== 'Enter' || event.shiftKey || event.isComposing) return;
+  event.preventDefault();
+  $('form').requestSubmit();
+};
+$('form').onsubmit = async (event) => {
+  event.preventDefault();
+  if ($('send').disabled) return;
+  $('send').disabled = true;
+  const reply = { round: number(), versions: [...marked].sort(), text: $('text').value, view: [device().name, view.dark ? 'dark' : 'light', ...Object.values(view.options)].join(', ') };
+  try {
+    const response = await fetch('reply', { method: 'POST', headers: { 'content-type': 'application/json', 'x-mock': '1' }, body: JSON.stringify(reply) });
+    if (!response.ok) throw new Error();
+    const { delivered } = await response.json();
+    $('text').value = '';
+    marked.clear();
+    drawBar();
+    note = delivered ? 'Sent. Claude is on it.' : 'Saved. Claude gets it when it next looks here.';
+  } catch {
+    note = 'Not sent. Ask Claude to open this mock again, then press Send.';
+  }
+  status();
+  ready();
+};
+addEventListener('resize', fit);
+
+refresh();
+if (shot) document.body.classList.add('shot');
+else {
+  const events = new EventSource('events');
+  let opened = false;
+  events.addEventListener('listening', (event) => { listening = JSON.parse(event.data); status(); });
+  events.addEventListener('change', (event) => refresh(JSON.parse(event.data)));
+  events.onopen = () => { if (opened) refresh(); opened = true; };
+  events.onerror = () => { listening = false; status(); };
+}
+</script>
+</body>
+</html>

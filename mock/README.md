@@ -1,0 +1,39 @@
+# mock
+
+A Claude Code plugin. Settles design choices on a live HTML page before anything is built:
+3-4 working versions side by side, a recommendation, your pick, then the build.
+
+## Install
+
+```
+claude plugin marketplace add p3yman/plugins
+claude plugin install mock@p3yman
+```
+
+## Skills
+
+### `/mock:variants <what to design, or what feels wrong with it>`
+
+Reads the real screen, says what is wrong with it, and mocks different ideas with the
+project's own colours, fonts and copy. The versions work: you can type, tap and replay them.
+At the top are the options that matter for that design, plus big and small iPhone and Android
+(or tablet and desktop), light and dark, and actual size. Claude checks its own screenshots
+first, then sends the link and its pick.
+
+You answer in the box on the page or in the chat: a number, a mix ("3 and 4"), or what still
+feels off. The next round appears on the same page. The app is only touched once you have
+picked.
+
+Claude also starts it by itself when a UI change leaves a design choice open.
+
+### Where things are
+
+Mocks live in `~/.claude/tmp/mocks/<project>/<mock>/`, outside your repo. Every worktree of a
+repo is the same project. Commands only reach the project they run in, so projects can't
+clean up each other's work. A settled mock is deleted after 14 days.
+
+One local server (port 4747, or the next free one) serves them all, on this computer only.
+It starts when needed and stops after 8 hours without a visitor. Its front page lists the
+mocks of every project.
+
+Needs Node, and Chrome for the screenshots.

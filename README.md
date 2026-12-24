@@ -12,6 +12,7 @@ claude plugin marketplace add p3yman/plugins
 | Plugin | Install | What it does |
 |---|---|---|
 | [dock](dock/) | `claude plugin install dock@p3yman` | The full lifecycle of a change — shape an idea into an issue, ship it as a reviewed PR, explain unfamiliar code, audit what's rotting, upgrade what's stale. Five skills over one shared pool of ten agents. |
+| [mock](mock/) | `claude plugin install mock@p3yman` | Settle a design choice before building it — 3-4 working versions side by side on a live HTML page, a recommendation, your pick, then the build. |
 
 Installed plugins update with `/plugin update`.
 

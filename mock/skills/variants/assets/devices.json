@@ -1,0 +1,8 @@
+{
+  "iphone": { "name": "iPhone", "w": 402, "h": 874, "top": 62, "bottom": 34, "radius": 55, "cutout": "island" },
+  "iphone-small": { "name": "Small iPhone", "w": 375, "h": 667, "top": 20, "bottom": 0, "radius": 6 },
+  "android": { "name": "Android", "w": 412, "h": 923, "top": 52, "bottom": 24, "radius": 38, "cutout": "hole" },
+  "android-small": { "name": "Small Android", "w": 360, "h": 640, "top": 24, "bottom": 24, "radius": 18, "cutout": "hole" },
+  "tablet": { "name": "Tablet", "w": 820, "h": 1180, "top": 24, "bottom": 20, "radius": 24 },
+  "desktop": { "name": "Desktop", "w": 1280, "h": 800, "top": 0, "bottom": 0, "radius": 10 }
+}
