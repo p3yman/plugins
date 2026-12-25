@@ -33,6 +33,15 @@ The same loop for store screenshots. Each version is a whole set in a row, so yo
 first three look at the size search shows them. It finds the look. It doesn't capture the app
 or export the final files.
 
+### `/mock:icons <the app, and what the icon should say or feel like>`
+
+The same loop for app icons, drawn by Codex. A round shows 6-8 ideas side by side, with the
+iPhone or Android shape, at their smallest sizes and on a real-looking home screen: among real
+apps and a widget, shuffled every time. Those app icons come from the App Store and stay on
+your computer. Ideas are drawn cheaply
+(Sol at low effort). Once you have picked one and its size, the finished artwork is drawn at
+high effort (or extra high), and a script builds the iOS, Android, Google Play and logo files.
+
 ### Where things are
 
 Mocks live in `~/.claude/tmp/mocks/<project>/<mock>/`, outside your repo. Every worktree of a
@@ -43,4 +52,4 @@ One local server (port 4747, or the next free one) serves them all, on this comp
 It starts when needed and stops after 8 hours without a visitor. Its front page lists the
 mocks of every project.
 
-Needs Node, and Chrome for the screenshots.
+Needs Node, and Chrome for the screenshots. Icons also need Codex (logged in) and ImageMagick 7.

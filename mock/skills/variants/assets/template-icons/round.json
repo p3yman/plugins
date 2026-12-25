@@ -1,0 +1,7 @@
+{
+  "versions": ["First idea", "Second idea"],
+  "options": {
+    "background": ["Soft", "Plain", "Colourful", "Photo"]
+  },
+  "devices": ["icon-iphone", "icon-android", "iphone", "android"]
+}

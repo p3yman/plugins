@@ -7,5 +7,7 @@
   "desktop": { "name": "Desktop", "w": 1280, "h": 800, "top": 0, "bottom": 0, "radius": 10 },
   "store-iphone": { "name": "App Store, iPhone", "w": 402, "h": 874, "set": true, "page": 230, "search": 115 },
   "store-ipad": { "name": "App Store, iPad", "w": 1032, "h": 1376, "set": true, "page": 330, "search": 220 },
-  "store-play": { "name": "Google Play, phone", "w": 412, "h": 732, "set": true, "page": 150, "search": 105 }
+  "store-play": { "name": "Google Play, phone", "w": 412, "h": 732, "set": true, "page": 150, "search": 105 },
+  "icon-iphone": { "name": "Icon on iPhone", "w": 300, "h": 400, "tile": true },
+  "icon-android": { "name": "Icon on Android", "w": 300, "h": 400, "tile": true }
 }

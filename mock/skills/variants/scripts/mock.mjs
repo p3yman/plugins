@@ -6,12 +6,14 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
+import { homeApps } from './apps.mjs';
 import { assets, currentProject, devices, home, makeDir, mocksOf, readJson, removeMock, roundsOf, slug, version, writeJson } from './store.mjs';
 
 const usage = `Mocks of this project (${process.cwd()}). Other projects are never touched.
 
   new <name> "<title>"      start a mock; prints the folder of round 1
                             --set: of store screenshots, a whole set per version
+                            --icons: of app icons, up to 8 in a grid
   round <name>              start the next round as a copy of the last one
   shots <name> <label:query>...   screenshot the newest round; prints the sheet
   show <name>               put the newest round on the mock's page; prints the link
@@ -75,15 +77,20 @@ for (const old of mocksOf(project.dir)) {
 }
 
 const commands = {
-  new() {
-    const set = rest.includes('--set');
-    const title = rest.filter((word) => word !== '--set').join(' ').trim();
+  async new() {
+    const kind = rest.includes('--set') ? 'template-set' : rest.includes('--icons') ? 'template-icons' : 'template';
+    const title = rest.filter((word) => !['--set', '--icons'].includes(word)).join(' ').trim();
     if (!slug.test(name ?? '') || !title) fail('new <name> "<title>", the name in lowercase letters, digits and dashes');
     if (existsSync(dir)) fail(`"${name}" exists already. Add a round to it with: round ${name}`);
     makeDir(join(dir, 'assets'));
     writeJson(join(project.dir, 'project.json'), { root: project.root });
-    cpSync(join(assets, set ? 'template-set' : 'template'), join(dir, 'round-1'), { recursive: true });
+    cpSync(join(assets, kind), join(dir, 'round-1'), { recursive: true });
     writeJson(join(dir, 'mock.json'), { title, created: new Date().toISOString(), shown: 0 });
+    if (kind === 'template-icons') {
+      cpSync(join(assets, 'wallpapers'), join(dir, 'assets/wallpapers'), { recursive: true });
+      const missing = await homeApps(join(dir, 'assets/apps'));
+      if (missing) console.error(`${missing} app icons for the home screen could not be fetched. It shows the ones it has.`);
+    }
     console.log(join(dir, 'round-1'));
   },
   round() {
@@ -142,7 +149,7 @@ async function shoot(shots) {
   const plans = shots.map((shot) => {
     const [, label, text] = /^([\w-]+):(.*)$/.exec(shot) ?? fail(`Bad shot, want label:query: ${shot}`);
     const query = new URLSearchParams(text);
-    for (const [key, value] of query) if (key !== 'at' && !allowed[key]?.includes(value)) fail(`${shot}: ${key} can be ${allowed[key]?.join(', ') ?? 'nothing; the options are ' + Object.keys(allowed).join(', ')}`);
+    for (const [key, value] of query) if (!['at', 'seed'].includes(key) && !allowed[key]?.includes(value)) fail(`${shot}: ${key} can be ${allowed[key]?.join(', ') ?? 'nothing; the options are ' + Object.keys(allowed).join(', ')}`);
     const device = devices[query.get('device') ?? allowed.device[0]];
     const count = round.versions.length;
     const stacked = (device.set && query.get('size') !== 'search') || device.w > 600;
@@ -151,9 +158,12 @@ async function shoot(shots) {
     const size = query.get('size');
     const small = device.set && size && size !== 'row' ? device[size] / device.w : 1;
     const wide = (device.set ? (size === 'search' ? Math.min(3, frames) : frames) * (device.w + 24) : device.w) * small;
+    // Icons stand four to a row.
+    const across = device.tile ? Math.min(4, count) : count;
+    const rows = device.tile ? Math.ceil(count / 4) : 1;
     query.set('round', last());
     query.set('shot', '1');
-    return { label, query, width: Math.max(1000, Math.ceil(60 + (stacked ? wide : count * (wide + 50)))), height: Math.ceil(90 + (stacked ? count : 1) * (device.h * small + 80)) };
+    return { label, query, width: Math.max(1000, Math.ceil(60 + (stacked ? wide : across * (wide + 50)))), height: Math.ceil(90 + (stacked ? count : rows) * (device.h * small + 80)) };
   });
 
   const temporary = mkdtempSync(join(tmpdir(), 'mock-shots-'));

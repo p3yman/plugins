@@ -26,6 +26,8 @@ svg { display: block; fill: none; stroke: currentColor; stroke-width: 1.8; strok
 
 main { display: flex; justify-content: safe center; gap: 32px; width: max-content; min-width: 100%; padding: 6px 24px 120px }
 main.stacked { flex-direction: column; align-items: center }
+/* App icons: four to a row. */
+main.tiles { flex-wrap: wrap; width: auto; max-width: 1344px; margin: auto }
 figcaption { display: flex; align-items: center; gap: 9px; font-weight: 600; margin-bottom: 10px }
 figcaption b { width: 24px; height: 24px; border-radius: 50%; background: var(--on); color: var(--onink); display: grid; place-items: center; font-size: 13px; flex: none }
 .device { position: relative; transform-origin: 0 0; border: 9px solid var(--frame); overflow: hidden; background: #fff; box-sizing: content-box }
@@ -97,10 +99,11 @@ const icons = {
   desktop: icon('<rect x="2.500" y="4" width="19" height="13" rx="2"/><path d="M8.500 20.500h7M12 17v3.500"/>'),
   light: icon('<circle cx="12" cy="12" r="4"/><path d="M12 2.500v2M12 19.500v2M2.500 12h2M19.500 12h2M5.300 5.300l1.400 1.400M17.300 17.300l1.400 1.400M5.300 18.700l1.400-1.400M17.300 6.700l1.400-1.400"/>'),
   dark: icon('<path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500z"/>'),
+  shuffle: icon('<path d="M3 7h3.500c5 0 6 10 11 10H21M3 17h3.500c1.800 0 3-1.300 4-3M13.500 10c1-1.700 2.200-3 4-3H21M18.500 4.500L21 7l-2.500 2.500M18.500 14.500L21 17l-2.500 2.500"/>'),
   replay: icon('<path d="M4 12a8 8 0 1 0 2.500-5.800M4 4v4.500h4.500"/>'),
   actual: icon('<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>'),
 };
-Object.assign(icons, { 'store-iphone': icons.iphone, 'store-ipad': icons.tablet, 'store-play': icons.android });
+Object.assign(icons, { 'store-iphone': icons.iphone, 'store-ipad': icons.tablet, 'store-play': icons.android, 'icon-iphone': icon('<rect x="4" y="4" width="16" height="16" rx="4.500"/>'), 'icon-android': icon('<circle cx="12" cy="12" r="8.500"/>') });
 const button = (label, pressed, onclick, svg) => {
   const element = make('button', { type: 'button', onclick, title: svg ? label : '', className: svg ? 'icon' : '' });
   if (svg) element.innerHTML = svg;
@@ -114,12 +117,14 @@ const number = () => (data.rounds[view.round] ? view.round : data.shown);
 const round = () => data.rounds[number()] ?? { versions: [] };
 const deviceNames = () => round().devices ?? Object.keys(data.devices).slice(0, 4);
 const device = () => data.devices[view.device];
+/** A round of app icons, which also has home screens. */
+const ofIcons = () => deviceNames().some((name) => data.devices[name].tile);
 /** A set is one page holding every screenshot side by side, `gap` apart. */
 const gap = 24;
 const frames = () => Number(view.options.count) || round().frames || 1;
 const across = (count) => count * (device().w + gap) - gap;
 const width = () => (device().set ? across(frames()) : device().w);
-const edge = () => (device().set ? 0 : 18);
+const edge = () => (device().set || device().tile ? 0 : 18);
 /** Sets lie under each other, but in search they are small enough to stand side by side. */
 const stacked = () => (device().set ? view.actual || view.size !== 'search' : device().w > 600);
 const sizes = { row: 'Whole set', page: 'Store page', search: 'Search' };
@@ -152,7 +157,8 @@ function drawBar() {
   const shownRounds = Object.keys(data.rounds).map(Number).filter((n) => n <= data.shown || n === view.round);
   $('round').hidden = shownRounds.length < 2;
   $('round').replaceChildren(...shownRounds.map((n) => make('option', { value: n, textContent: `Round ${n}`, selected: n === number() })));
-  $('options').replaceChildren(...Object.entries(round().options ?? {}).map(([key, values]) => {
+  // The background belongs to the home screen; an icon alone has none.
+  $('options').replaceChildren(...Object.entries(round().options ?? {}).filter(([key]) => !(device().tile && key === 'background')).map(([key, values]) => {
     const pick = (value) => change({ options: { ...view.options, [key]: value } });
     const element = values.length > 4
       ? make('select', { onchange: (event) => pick(event.target.value) }, ...values.map((value) => make('option', { value, textContent: value, selected: value === view.options[key] })))
@@ -166,8 +172,11 @@ function drawBar() {
   $('tools').replaceChildren(
     // Store images look the same in light and dark mode.
     ...(device().set ? [] : [button(view.dark ? 'Light mode' : 'Dark mode', null, () => change({ dark: !view.dark }), icons[view.dark ? 'light' : 'dark'])]),
-    button('Actual size', view.actual, () => { view.actual = !view.actual; drawBar(); fit(); }, icons.actual),
-    button('Replay', null, () => draw(), icons.replay),
+    // A lone icon is always at actual size and doesn't move. On a home screen, replaying shuffles the apps.
+    ...(device().tile ? [] : [
+      button('Actual size', view.actual, () => { view.actual = !view.actual; drawBar(); fit(); }, icons.actual),
+      button(ofIcons() ? 'Shuffle apps' : 'Replay', null, () => draw(), icons[ofIcons() ? 'shuffle' : 'replay']),
+    ]),
   );
   $('marks').replaceChildren(...round().versions.map((name, i) => {
     const mark = button(String(i + 1), marked.has(i + 1), () => {
@@ -182,20 +191,23 @@ function drawBar() {
 
 const source = (version) => {
   const { top = 0, bottom = 0, set, w, h } = device();
-  const params = new URLSearchParams({ ...view.options, version, device: view.device, dark: Number(view.dark), top, bottom });
+  const params = new URLSearchParams({ ...view.options, version, device: view.device, dark: Number(view.dark), top, bottom, seed });
   if (set) for (const [key, value] of Object.entries({ w, h, gap, frames: frames() })) params.set(key, value);
   if (query.has('at')) params.set('at', query.get('at'));
   return `round-${number()}/index.html?${params}`;
 };
 let drawn = '';
+/** The same for every version, so that a shuffled home screen treats them alike. */
+let seed;
 /** Draws everything again: also what Replay does. */
 function draw() {
+  seed = query.get('seed') ?? Math.floor(Math.random() * 1e6);
   settle();
   remember();
   document.documentElement.classList.toggle('dark', view.dark);
   drawBar();
   ready();
-  const { h, set, radius = 0, cutout, bottom } = device();
+  const { h, set, tile, radius = 0, cutout, bottom } = device();
   const w = width();
   const key = JSON.stringify([number(), view.device, w, round().versions]);
   if (key === drawn) {
@@ -206,10 +218,11 @@ function draw() {
   }
   drawn = key;
   $('main').replaceChildren(...round().versions.map((name, i) => {
-    const screen = make('div', { className: `device ${view.device} ${set ? 'strip' : ''}` }, make('iframe', { src: source(i + 1), title: name }));
-    screen.style.cssText = `width:${w}px;height:${h}px;border-radius:${set ? 0 : radius + 9}px`;
+    const screen = make('div', { className: `device ${view.device} ${set || tile ? 'strip' : ''}` }, make('iframe', { src: source(i + 1), title: name }));
+    screen.style.cssText = `width:${w}px;height:${h}px;border-radius:${set || tile ? 0 : radius + 9}px`;
     if (cutout) screen.append(make('span', { className: `cutout ${cutout}` }));
-    if (bottom) screen.append(make('span', { className: 'home' }));
+    // A phone hides its home bar on the home screen.
+    if (bottom && !ofIcons()) screen.append(make('span', { className: 'home' }));
     return make('figure', {}, make('figcaption', {}, make('b', { textContent: i + 1 }), name), make('div', {}, screen));
   }));
   fit();
@@ -218,11 +231,11 @@ function draw() {
 function fit() {
   const { h, set, w: one } = device();
   const rim = edge();
-  $('main').className = stacked() ? 'stacked' : '';
+  $('main').className = stacked() ? 'stacked' : device().tile ? 'tiles' : '';
   // In search only the first three show.
   const seen = set && view.size === 'search' && !view.actual ? across(Math.min(3, frames())) : width();
   const room = stacked() ? (innerWidth - 60) / (width() + rim) : (innerHeight - 226) / (h + rim);
-  const scale = view.actual ? 1 : set && view.size !== 'row' ? device()[view.size] / one : shot ? 1 : Math.min(1, Math.max(set ? 0.1 : 0.55, room));
+  const scale = view.actual || device().tile ? 1 : set && view.size !== 'row' ? device()[view.size] / one : shot ? 1 : Math.min(1, Math.max(set ? 0.1 : 0.55, room));
   document.querySelectorAll('.device').forEach((screen) => {
     screen.style.transform = `scale(${scale})`;
     screen.parentElement.style.cssText = `width:${(seen + rim) * scale}px;height:${(h + rim) * scale}px;${set ? 'overflow:hidden' : ''}`;

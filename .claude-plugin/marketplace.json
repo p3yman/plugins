@@ -12,7 +12,7 @@
     {
       "name": "mock",
       "source": "./mock",
-      "description": "Settle a design choice on a live HTML page: working versions side by side, a pick, then the build. Also for whole sets of store screenshots."
+      "description": "Settle a design choice on a live HTML page: working versions side by side, a pick, then the build. Also for whole sets of store screenshots, and for app icons drawn by Codex."
     }
   ],
   "description": "p3yman's Claude Code plugins."
