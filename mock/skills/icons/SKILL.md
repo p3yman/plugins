@@ -1,6 +1,6 @@
 ---
 name: icons
-description: Design an app icon in rounds - 6-8 drawn ideas side by side on a live HTML page, as iPhone and Android show them and at their smallest size, then takes on the pick, then the finished artwork and every iOS, Android and logo file. Codex draws the pictures, cheaply for ideas and at higher effort for the final. Use when the user wants an app icon or app logo, ideas or variations for one, or to redesign one. Not for UI icons inside an app (tab bar, buttons).
+description: Design an app icon in rounds - 4 or 8 drawn ideas side by side on a live HTML page, as iPhone and Android show them and at their smallest size, then takes on the pick, then the finished artwork and every iOS, Android and logo file. Codex draws the pictures, cheaply for ideas and at higher effort for the final. Use when the user wants an app icon or app logo, ideas or variations for one, or to redesign one. Not for UI icons inside an app (tab bar, buttons).
 argument-hint: <the app, and what the icon should say or feel like>
 ---
 
@@ -21,10 +21,12 @@ This is `/mock:variants` for app icons. Read `${CLAUDE_SKILL_DIR}/../variants/SK
 
 ## The rounds
 
+**Every round needs the user's go-ahead.** Running this skill is the go-ahead for the first one. After that, draw only when they pick, change or reject something, or ask for more. A question or a remark about cost, tools or anything else is not a go-ahead, and neither is agreeing with how rounds should work: answer it, and draw nothing. Never promise how many rounds it takes.
+
 Go from wide to narrow, one step per round:
 
-1. **Worlds**: 6-8 ideas, each its own object, material and light. If two could share a name, drop one.
-2. **Around the pick**: when one or two work, make the next round all about them. "Only 2 works" means 6-8 takes on 2.
+1. **Worlds**: 8 ideas, each its own object, material and light. If two could share a name, drop one.
+2. **Around the pick**: when one or two work, make the next round all about them. "Only 2 works" means 4 takes on 2, or 8 when they want more.
 3. **Setting**: ground, background, angle, light.
 4. **Size of the main shape**, last: two or three sizes of the same picture. It nearly always wants to be bigger than it was drawn.
 
@@ -36,10 +38,10 @@ Three rounds without a favourite means the world is wrong, not the polish. Bring
 
 ```bash
 node "${CLAUDE_SKILL_DIR}/../variants/scripts/mock.mjs" new app-icon "App icon" --icons
-node "${CLAUDE_SKILL_DIR}/scripts/draw.mjs" app-icon        # as a background task: a few minutes
+node "${CLAUDE_SKILL_DIR}/scripts/draw.mjs" app-icon        # as a background task: a minute or two
 ```
 
-Write the ideas in `brief.md` in the round's folder: shared text first, then one `## Name` per idea. The names become the captions. Set `app` in `index.html` to the app's name: it stands under the icon on the home screen. The script adds the technical rules (square, full-bleed, no border or rounding), draws `icons/1.png`, `2.png` and so on, and reports what is missing. `--dry-run` prints what would be sent, `--only 2,5` redraws those two.
+Write the ideas in `brief.md` in the round's folder: shared text first, then one `## Name` per idea. The names become the captions. Set `app` in `index.html` to the app's name: it stands under the icon on the home screen. The script adds the technical rules (square, full-bleed, no border or rounding), draws four ideas in one image, cuts that into `icons/1.png`, `2.png` and so on, and reports what is missing. The uncut images stay in `sheets/`. `--dry-run` prints what would be sent, `--only 2,5` draws those two again.
 
 `![what it is and what to take from it](path)` attaches a picture: in the shared text for every idea, under a heading for that idea alone. To change an earlier icon, attach it (`../round-2/icons/6.png`), say that it is the picture to edit, what must stay, and the one thing that changes.
 
@@ -54,13 +56,18 @@ A good brief:
 
 ### Cost
 
+**Usage goes into the number of images.** Model and effort hardly change it: a lower effort saves close to nothing. One image takes about 0.5% of the 5-hour limit on a Plus plan, and the user needs that limit for other work too.
+
+- **Four ideas share one image.** Each is still over 600 px, and a phone shows an icon at 180. So make rounds of 4 or 8 ideas: 5 cost as much as 8. When a direction is clear, 4 are enough.
+- **No redraws in a round.** A wrong letter costs a new image, so drop the idea, or say what is wrong and offer to draw it again.
+- **Only the picked icon is drawn at full size**, one image each, with `--final`.
+
 | Step | Codex | |
 |---|---|---|
 | Ideas and rounds | Sol, `low` | the script's default |
-| Ideas that keep getting the letter or a fine material wrong | Sol, `medium` | `--effort medium`, usually with `--only` |
 | Final artwork | Sol, `high` | `--final`; `--final --effort xhigh` when high isn't good enough or the user asks |
 
-Never use a higher effort for a round, and never another model (`--model`) unless the user names it. The script runs four at a time at most: don't start a second one beside it. When Codex reaches its limit it stops and says so. Tell the user when it resets and wait; don't switch to another model, and don't draw the icon yourself in SVG.
+Use another model or effort only when the user names it (`--model`, `--effort`). The script runs four at a time at most: don't start a second one beside it. When Codex reaches its limit it stops and says so. Tell the user when it resets and wait; don't switch to another model, and don't draw the icon yourself in SVG.
 
 ## Checking
 
@@ -75,7 +82,7 @@ The other apps' icons are their makers' property, fetched from the App Store int
 
 Look at each new picture at full size, then at the sheet:
 
-- **The letter, stroke by stroke**, against `letter.png`. A wrong letter is never shown: redraw it with `--only`, or drop the idea.
+- **The letter, stroke by stroke**, against `letter.png`. A wrong letter is never shown as a finished idea: drop it, or name the fault and offer to draw it again with `--only`.
 - At 40 and 29 points: still the same shape, or a blur?
 - Anything important in the corners, or cut by the Android circle. A border or rounding drawn into the picture.
 - On the home screen: does it stand out, and does it look like an app somebody made with care?

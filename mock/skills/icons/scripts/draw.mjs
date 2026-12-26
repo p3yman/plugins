@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Draws a round of app icons with Codex, from the brief in the round's folder.
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { closeSync, existsSync, openSync, readFileSync, rmSync, writeSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { currentProject, makeDir, readJson, roundsOf, slug, writeJson } from '../../variants/scripts/store.mjs';
@@ -8,9 +8,10 @@ import { currentProject, makeDir, readJson, roundsOf, slug, writeJson } from '..
 const usage = `Draws the newest round of an icon mock with Codex.
 
   draw <name>            the ideas in brief.md  → icons/1.png, 2.png, …   (Sol, low effort)
+                         four ideas share one image, which is then cut up; never redrawn
   draw <name> --final    the artwork in final.md → art/<heading>.png      (Sol, high effort)
 
-  --only 2,5             redraw only these ideas
+  --only 2,5             redraw only these ideas; one idea alone gets a whole image
   --effort <level>       low, medium or high; xhigh only with --final
   --model <id>           another Codex model
   --dry-run              print what would be sent, draw nothing`;
@@ -18,8 +19,10 @@ const fail = (message) => {
   console.error(message);
   process.exit(1);
 };
-// Two ideas share a run, which costs about half of a run each. More than four runs at once hit the limit.
-const together = 2;
+// Usage goes into the number of images, hardly into the model or its effort. So ideas share an image: a quarter
+// of one is still over 600 px, and a phone shows an icon at 180.
+const together = 4;
+const places = ['Top left', 'Top right', 'Bottom left', 'Bottom right'];
 const atOnce = 4;
 
 const args = process.argv.slice(2);
@@ -73,31 +76,58 @@ function attach(text, files) {
   });
 }
 const out = join(round, final ? 'art' : 'icons');
+const sheets = join(round, 'sheets');
 const batches = final ? [chosen] : Array.from({ length: Math.ceil(chosen.length / together) }, (_, i) => chosen.slice(i * together, (i + 1) * together));
 const runs = batches.map((batch, i) => {
   const files = [];
-  const prompt = `Use your built-in image_gen tool, one call per image, to make ${batch.length === 1 ? 'ONE image' : `${batch.length} separate images`}. Do not write code, SVG or scripts to draw anything.
+  const label = `round-${number}${final ? '-final' : ''}-${String.fromCharCode(97 + i)}`;
+  const rules = 'No text, letters, numbers or watermark except what is asked for.';
+  const fills = 'No rounded-corner mask, no border or thin line near the edges, no icon mockup, no outer backdrop. Phones cut the corners off, so nothing important sits there. It must read at 60 pixels: strong contrast between the main shape and what is behind it.';
+  const intro = attach(shared.trim(), files);
+  let prompt;
+  if (final) {
+    prompt = `Use your built-in image_gen tool, one call per image, to make ${batch.length === 1 ? 'ONE image' : `${batch.length} separate images`}. Do not write code, SVG or scripts to draw anything.
 
-${attach(shared.trim(), files)}
+${intro}
 
 ${batch.map((section) => `### ${section.title}, save as ${section.file}\n${attach(section.text, files)}`).join('\n\n')}
 
-Every image: square 1:1, with square corners.${final ? '' : ` The artwork fills the square to all four edges. No rounded-corner mask, no border or thin line near the edges, no icon mockup, no outer backdrop. Phones cut the corners off, so nothing important sits there. It must read at 60 pixels: strong contrast between the main shape and what is behind it.`} No text, letters, numbers or watermark except what is asked for.
+Every image: square 1:1, with square corners. ${rules}
 
-Look at each image when it is made. If a letter is wrong${final ? ', two parts touch, or an image differs from master where it should match' : ' or the artwork is not full-bleed'}, redo that image once at most. Then copy the results from the generated_images folder into the current directory under exactly the names given, and stop. In your last message, name any fault that is left.`;
-  return { label: `round-${number}${final ? '-final' : ''}-${String.fromCharCode(97 + i)}`, batch, files, prompt };
+Look at each image when it is made. If a letter is wrong, two parts touch, or an image differs from master where it should match, redo that image once at most. Then copy the results from the generated_images folder into the current directory under exactly the names given, and stop. In your last message, name any fault that is left.`;
+  } else {
+    const alone = batch.length === 1;
+    const empty = alone ? [] : places.slice(batch.length);
+    prompt = `Use your built-in image_gen tool exactly ONCE, to make ONE square image. Never redo it, whatever the result. Do not write code, SVG or scripts to draw anything.
+
+${alone ? 'The image is one app icon. The artwork fills the square to all four edges.' : `The image is a sheet of ${batch.length} different app icons in an exact 2 x 2 grid. Each icon is a full square that fills its quarter to all four edges, with its own background. The quarters meet directly at the exact middle of the image: no gaps, no frames, no captions, no numbers, and nothing crosses from one quarter into another.${empty.length ? ` Leave ${empty.join(' and ').toLowerCase()} plain grey.` : ''} Where the text below speaks of "the icon" or "the square", it means one quarter.`}
+
+${intro}
+
+${batch.map((section, at) => `### ${alone ? '' : `${places[at]}: `}${section.title}\n${attach(section.text, files)}`).join('\n\n')}
+
+Every icon: square corners. ${fills} ${rules}
+
+When the image is made, copy it from the generated_images folder into the current directory as ${label}.png, and stop. In your last message, name any icon with a wrong letter.`;
+  }
+  return { label, batch, files, prompt };
 });
 
 if (options['dry-run']) {
-  for (const { label, batch, files, prompt } of runs) console.log(`=== ${label}: ${batch.map((section) => section.file).join(', ')} (${model}, ${effort})\n${files.map((file, i) => `Image ${i + 1} = ${file}`).join('\n')}\n\n${prompt}\n`);
+  for (const { label, batch, files, prompt } of runs) console.log(`=== ${label}: ${batch.map((section) => section.file).join(', ')}${final ? '' : ' from one image'} (${model}, ${effort})\n${files.map((file, i) => `Image ${i + 1} = ${file}`).join('\n')}\n\n${prompt}\n`);
   process.exit();
 }
 
+if (!final && spawnSync('magick', ['-version']).error) fail('ImageMagick cuts the sheets into icons, and it is not installed: brew install imagemagick');
+
 const logs = join(dir, 'logs');
+const target = final ? out : sheets;
 makeDir(out);
+makeDir(target);
 makeDir(logs);
 // Old files go first, so that a failed run can't pass off the last round's icon as its own.
 for (const { file } of chosen) rmSync(join(out, file), { force: true });
+if (!final) for (const { label } of runs) rmSync(join(sheets, `${label}.png`), { force: true });
 if (!final) writeJson(join(round, 'round.json'), { ...readJson(join(round, 'round.json')), versions: sections.map((section) => section.title) });
 
 let limit = '';
@@ -108,7 +138,7 @@ function draw({ label, files, prompt }) {
   return new Promise((done) => {
     const output = openSync(log, 'w');
     writeSync(output, prompt + '\n\n--- codex ---\n');
-    const child = spawn('codex', ['exec', '-m', model, '-c', `model_reasoning_effort=${effort}`, '-s', 'workspace-write', '--skip-git-repo-check', '-C', out, ...files.flatMap((file) => ['-i', file]), '-o', last, '-'], { stdio: ['pipe', output, output] });
+    const child = spawn('codex', ['exec', '-m', model, '-c', `model_reasoning_effort=${effort}`, '-s', 'workspace-write', '--skip-git-repo-check', '-C', target, ...files.flatMap((file) => ['-i', file]), '-o', last, '-'], { stdio: ['pipe', output, output] });
     child.stdin.on('error', () => {});
     child.stdin.end(prompt);
     child.on('error', (error) => fail(error.code === 'ENOENT' ? 'Codex is not installed: npm install -g @openai/codex, then codex login.' : error.message));
@@ -125,16 +155,37 @@ await Promise.all(Array.from({ length: atOnce }, async () => {
   while (queue.length && !limit) await draw(queue.shift());
 }));
 
+/** Width and height of a PNG, or null. */
+function sizeOf(path) {
+  const png = readFileSync(path);
+  return png.subarray(1, 4).toString() === 'PNG' ? [png.readUInt32BE(16), png.readUInt32BE(20)] : null;
+}
+
+/** Cuts a sheet into its icons. A sliver goes off every side, so that no neighbour shows if the middle is a little off. */
+function cut({ label, batch }) {
+  const sheet = join(sheets, `${label}.png`);
+  if (!existsSync(sheet)) return;
+  const [w, h] = sizeOf(sheet) ?? [];
+  if (!w || w !== h) return console.log(`${sheet} is ${w ? `not square, ${w} x ${h}` : 'not a PNG'}, so it was not cut.`);
+  const alone = batch.length === 1;
+  const half = Math.floor(w / 2);
+  const trim = alone ? 0 : Math.ceil(half / 100);
+  const side = (alone ? w : half) - 2 * trim;
+  batch.forEach(({ file }, i) => {
+    const [x, y] = [(i % 2) * half + trim, Math.floor(i / 2) * half + trim];
+    execFileSync('magick', [sheet, '-crop', `${side}x${side}+${x}+${y}`, '+repage', join(out, file)]);
+  });
+}
+if (!final) runs.forEach(cut);
+
 let missing = 0;
 for (const { label, batch } of runs) {
   for (const { id, title, file } of batch) {
     const path = join(out, file);
     let note = 'NOT DRAWN';
     if (existsSync(path)) {
-      const png = readFileSync(path);
-      const isPng = png.subarray(1, 4).toString() === 'PNG';
-      const [w, h] = isPng ? [png.readUInt32BE(16), png.readUInt32BE(20)] : [];
-      note = !isPng ? 'NOT A PNG' : w === h ? `${w} px` : `NOT SQUARE, ${w} x ${h}`;
+      const [w, h] = sizeOf(path) ?? [];
+      note = !w ? 'NOT A PNG' : w === h ? `${w} px` : `NOT SQUARE, ${w} x ${h}`;
     }
     if (!/^\d+ px$/.test(note)) missing++;
     console.log(`${id}  ${title}  ${note}  ${path}`);

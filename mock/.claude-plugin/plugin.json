@@ -1,7 +1,7 @@
 {
   "name": "mock",
   "description": "Settle a design choice on a live HTML page before building it: working versions side by side, a recommendation, a pick, then the build. Also for whole sets of store screenshots, and for app icons drawn by Codex.",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "author": {
     "name": "p3yman"
   }

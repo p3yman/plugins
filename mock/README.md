@@ -35,11 +35,11 @@ or export the final files.
 
 ### `/mock:icons <the app, and what the icon should say or feel like>`
 
-The same loop for app icons, drawn by Codex. A round shows 6-8 ideas side by side, with the
+The same loop for app icons, drawn by Codex. A round shows 4 or 8 ideas side by side, with the
 iPhone or Android shape, at their smallest sizes and on a real-looking home screen: among real
 apps and a widget, shuffled every time. Those app icons come from the App Store and stay on
-your computer. Ideas are drawn cheaply
-(Sol at low effort). Once you have picked one and its size, the finished artwork is drawn at
+your computer. Four ideas share one image,
+which keeps a round cheap. Once you have picked one and its size, the finished artwork is drawn at
 high effort (or extra high), and a script builds the iOS, Android, Google Play and logo files.
 
 ### Where things are
