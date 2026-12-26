@@ -8,8 +8,9 @@
 :root { color-scheme: light; --page: #ecebe7; --bar: #fff; --ink: #191c1b; --soft: #686f6b; --line: #0000001f; --frame: #0c0e0d; --on: #191c1b; --onink: #fff; --live: #23863a }
 .dark { color-scheme: dark; --page: #0b0d0c; --bar: #1c201e; --ink: #f0f2ef; --soft: #9aa29d; --line: #ffffff24; --frame: #39403c; --on: #f0f2ef; --onink: #191c1b; --live: #5cc573 }
 * { box-sizing: border-box; margin: 0 }
-body { background: var(--page); color: var(--ink); font: 400 14px/1.4 system-ui, sans-serif }
-header { position: sticky; left: 0; top: 0; z-index: 2; width: 100vw; display: flex; align-items: center; gap: 10px; padding: 12px 24px; background: var(--page) }
+body { padding-top: 62px; background: var(--page); color: var(--ink); font: 400 14px/1.4 system-ui, sans-serif }
+/* Fixed, not sticky: a row of phones is wider than the body, and sticky would let go of it sideways. */
+header { position: fixed; inset: 0 0 auto; height: 62px; overflow-x: auto; scrollbar-width: none; z-index: 2; display: flex; align-items: center; gap: 10px; padding: 12px 24px; background: var(--page) }
 h1 { font-size: 17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-right: 6px }
 .gap { flex: 1 }
 .set { display: flex; background: var(--bar); border-radius: 12px; padding: 3px; flex: none }
